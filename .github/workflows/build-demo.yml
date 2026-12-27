@@ -1,28 +1,39 @@
-
 name: Build Terminus Demo IPA
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-demo.yml"
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    # This project targets iOS 27.0 and was configured with Xcode 27.
+    # macos-15-intel only provides the older Xcode 16 toolchain.
+    runs-on: xcode-27
 
     steps:
       - name: Checkout adapted source
         uses: actions/checkout@v4
         with:
+          repository: 13288195626/Terminus
           ref: iphone18-1-24A446-profile
           path: source
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Show toolchain and project schemes
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcodebuild -list -project source/demo/Demo.xcodeproj
 
       - name: Build Demo
         run: |
+          set -o pipefail
           xcodebuild \
             -project source/demo/Demo.xcodeproj \
             -scheme Demo \
@@ -41,6 +52,7 @@ jobs:
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
           cd "$RUNNER_TEMP/ipa"
           zip -qry "$GITHUB_WORKSPACE/Terminus-Demo-unsigned.ipa" Payload
+          test -s "$GITHUB_WORKSPACE/Terminus-Demo-unsigned.ipa"
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
